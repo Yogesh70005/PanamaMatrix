@@ -1,0 +1,92 @@
+
+package com.panamamatrix.memory;
+
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class OffHeapMemoryManagerTest {
+
+    @Test
+    void shouldAllocateMemorySuccessfully() {
+        try (OffHeapMemoryManager manager = new OffHeapMemoryManager()) {
+            MemoryBlock block = manager.allocate(32);
+
+            assertEquals(32, block.size());
+            assertTrue(block.isAlive());
+            assertTrue(manager.isOpen());
+        }
+    }
+
+    @Test
+    void shouldReadAndWriteMemoryValues() {
+        try (OffHeapMemoryManager manager = new OffHeapMemoryManager()) {
+            MemoryBlock block = manager.allocate(32);
+
+            block.putByte(0, (byte) 10);
+            block.putInt(4, 100);
+            block.putDouble(8, 99.99);
+
+            assertEquals(10, block.getByte(0));
+            assertEquals(100, block.getInt(4));
+            assertEquals(99.99, block.getDouble(8), 0.0001);
+        }
+    }
+
+    @Test
+    void shouldRejectInvalidAllocationSizes() {
+        try (OffHeapMemoryManager manager = new OffHeapMemoryManager()) {
+            assertThrows(IllegalArgumentException.class,
+                    () -> manager.allocate(0));
+
+            assertThrows(IllegalArgumentException.class,
+                    () -> manager.allocate(-10));
+        }
+    }
+
+    @Test
+    void shouldRejectOutOfBoundsAccess() {
+        try (OffHeapMemoryManager manager = new OffHeapMemoryManager()) {
+            MemoryBlock block = manager.allocate(16);
+
+            assertThrows(IndexOutOfBoundsException.class,
+                    () -> block.getInt(14));
+
+            assertThrows(IndexOutOfBoundsException.class,
+                    () -> block.putByte(-1, (byte) 1));
+        }
+    }
+
+    @Test
+    void shouldReleaseMemoryWhenManagerCloses() {
+        OffHeapMemoryManager manager = new OffHeapMemoryManager();
+        MemoryBlock block = manager.allocate(16);
+
+        manager.close();
+
+        assertFalse(manager.isOpen());
+        assertFalse(block.isAlive());
+
+        assertThrows(IllegalStateException.class,
+                () -> block.getInt(0));
+    }
+
+    @Test
+    void shouldRejectAllocationAfterClose() {
+        OffHeapMemoryManager manager = new OffHeapMemoryManager();
+        manager.close();
+
+        assertThrows(IllegalStateException.class,
+                () -> manager.allocate(16));
+    }
+
+    @Test
+    void shouldAllowMultipleCloseCalls() {
+        OffHeapMemoryManager manager = new OffHeapMemoryManager();
+
+        assertDoesNotThrow(() -> {
+            manager.close();
+            manager.close();
+        });
+    }
+}
