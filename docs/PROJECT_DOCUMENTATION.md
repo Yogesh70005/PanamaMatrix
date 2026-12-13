@@ -365,3 +365,396 @@ The expected outcome is a modular Java quantitative pricing application that dem
 The project will provide a foundation for evaluating memory-management approaches in numerical workloads while demonstrating practical software engineering concepts such as modular design, resource lifecycle management, automated testing, collaborative development and technical documentation.
 
 **End of Part 1 — Project Overview & Introduction**
+
+# 3. System Architecture and Technical Design
+
+## 3.1 Architecture Overview
+
+PanamaMatrix follows a modular architecture in which application responsibilities are divided into independent components.
+
+The architecture separates pricing-engine operations from off-heap memory management. This separation improves maintainability, simplifies testing and allows individual components to evolve independently.
+
+The current implementation establishes two major modules:
+
+1. Core Pricing Engine
+2. Off-Heap Memory Management
+
+Additional components, including quantitative pricing models, integration services and benchmarking utilities, will be introduced as development progresses.
+
+## 3.2 High-Level Architecture
+
+The proposed logical architecture consists of the following layers:
+
+### 3.2.1 Application Layer
+
+The application layer represents the entry point through which the system receives pricing requests and coordinates execution.
+
+Responsibilities:
+
+- Accept pricing inputs.
+- Construct pricing requests.
+- Invoke the pricing engine.
+- Receive pricing results.
+- Present or process calculation outcomes.
+
+Status: Planned.
+
+### 3.2.2 Core Engine Layer
+
+The core engine layer manages the execution of pricing models.
+
+Responsibilities:
+
+- Register pricing models.
+- Identify models using their names.
+- Validate incoming requests.
+- Execute the selected model.
+- Return standardized pricing results.
+- Handle unsupported model requests.
+
+Current implementation:
+
+- `PricingEngine`
+- `PricingModel`
+- `PricingRequest`
+- `PricingResult`
+- `DefaultPricingEngine`
+
+Status: Implemented.
+
+### 3.2.3 Pricing Model Layer
+
+The pricing model layer contains the mathematical and quantitative logic used to calculate financial instrument prices.
+
+Responsibilities:
+
+- Define pricing algorithms.
+- Receive model-specific parameters.
+- Perform numerical calculations.
+- Return calculated values.
+- Validate model-specific inputs.
+
+The `PricingModel` interface establishes the abstraction required to integrate different pricing algorithms.
+
+Specific pricing algorithms will be added as the project progresses.
+
+Status: Interface implemented; concrete pricing models planned.
+
+### 3.2.4 Off-Heap Memory Layer
+
+The off-heap memory layer manages memory allocated outside the conventional Java heap.
+
+It uses Java's Foreign Function & Memory API.
+
+Responsibilities:
+
+- Allocate off-heap memory.
+- Provide controlled read and write operations.
+- Validate memory boundaries.
+- Monitor memory lifecycle.
+- Release allocated resources.
+
+Current implementation:
+
+- `OffHeapMemoryManager`
+- `MemoryBlock`
+
+Status: Initial implementation completed.
+
+### 3.2.5 Testing and Benchmarking Layer
+
+This layer ensures that individual components and integrated functionality behave as expected.
+
+Responsibilities:
+
+- Execute unit tests.
+- Validate normal and exceptional scenarios.
+- Verify memory safety.
+- Detect regressions.
+- Measure execution performance.
+- Compare memory-management approaches.
+
+JUnit 5 is currently used for automated testing.
+
+Status: Unit tests implemented; comprehensive benchmarking planned.
+
+## 3.3 Logical Architecture Diagram
+
+The following diagram represents the intended high-level system organization.
+
+```text
+                  PANAMAMATRIX
+                       |
+                       v
+              APPLICATION LAYER
+                       |
+                       v
+               PRICING REQUEST
+                       |
+                       v
+              CORE PRICING ENGINE
+                       |
+              +--------+--------+
+              |                 |
+              v                 v
+        PRICING MODEL       MEMORY LAYER
+              |                 |
+              v                 v
+       PRICING RESULT     OFF-HEAP MEMORY
+                                |
+                                v
+                         MEMORY BLOCKS
+                                |
+                                v
+                         MEMORY ACCESS
+
+              TESTING & BENCHMARKING
+                 SUPPORT ALL LAYERS
+```
+
+The diagram represents logical responsibilities rather than a fully implemented execution pipeline. Direct integration between pricing calculations and off-heap memory remains a future development activity.
+
+## 3.4 Core Engine Component Design
+
+The core engine is designed around interfaces and implementation classes.
+
+### 3.4.1 PricingRequest
+
+`PricingRequest` represents the input supplied to a pricing model.
+
+It contains:
+
+- Model name.
+- A collection of named numerical parameters.
+
+The class is immutable and creates a defensive copy of the supplied parameter map.
+
+Its purpose is to provide a structured and consistent input format.
+
+### 3.4.2 PricingModel
+
+`PricingModel` defines the common contract for pricing algorithms.
+
+It exposes:
+
+- `getModelName()`
+- `calculate(PricingRequest request)`
+
+Each concrete pricing model must implement these operations.
+
+This design allows new pricing algorithms to be introduced without changing the overall engine interface.
+
+### 3.4.3 PricingResult
+
+`PricingResult` represents the output generated by a pricing model.
+
+It contains:
+
+- Model name.
+- Calculated price.
+- Execution success status.
+- Result message.
+
+It provides a standardized way of communicating calculation outcomes.
+
+### 3.4.4 PricingEngine
+
+`PricingEngine` defines the contract for executing pricing requests.
+
+Its primary operation is:
+
+- `execute(PricingRequest request)`
+
+The interface separates the public engine contract from its implementation.
+
+### 3.4.5 DefaultPricingEngine
+
+`DefaultPricingEngine` is the current implementation of the pricing engine.
+
+Its responsibilities include:
+
+- Maintaining registered pricing models.
+- Validating model registration.
+- Preventing duplicate model names.
+- Finding the requested pricing model.
+- Executing the selected model.
+- Validating the returned result.
+
+This implementation provides the foundation for future pricing-model integration.
+
+## 3.5 Off-Heap Memory Component Design
+
+The off-heap memory module is designed to provide controlled access to native memory.
+
+It uses the Java FFM API, including `Arena`, `MemorySegment` and `ValueLayout`.
+
+### 3.5.1 OffHeapMemoryManager
+
+`OffHeapMemoryManager` manages memory allocation and resource lifecycle.
+
+Main responsibilities:
+
+- Create a shared memory arena.
+- Allocate memory segments.
+- Return controlled memory-block objects.
+- Check whether the manager is open.
+- Release resources through `close()`.
+
+The class implements `AutoCloseable`, allowing it to be used with Java's try-with-resources statement.
+
+### 3.5.2 MemoryBlock
+
+`MemoryBlock` provides controlled operations on an allocated memory segment.
+
+Current supported operations include:
+
+| Operation | Description |
+|---|---|
+| `size()` | Returns the allocated memory size in bytes. |
+| `isAlive()` | Checks whether the memory segment is still alive. |
+| `getByte()` | Reads a byte value. |
+| `putByte()` | Writes a byte value. |
+| `getInt()` | Reads an integer value. |
+| `putInt()` | Writes an integer value. |
+| `getDouble()` | Reads a double value. |
+| `putDouble()` | Writes a double value. |
+
+The class also validates memory-access boundaries before performing read or write operations.
+
+### 3.5.3 Arena-Based Memory Lifecycle
+
+An `Arena` controls the lifetime of memory segments allocated through it.
+
+In the current implementation:
+
+1. The manager creates a shared arena.
+2. The application requests memory allocation.
+3. The arena allocates a memory segment.
+4. A `MemoryBlock` provides controlled access.
+5. The manager closes the arena.
+6. The associated memory segments become inaccessible.
+
+This design centralizes resource ownership and avoids unmanaged memory allocation.
+
+## 3.6 Data Flow
+
+The intended pricing execution flow is described below.
+
+1. The application receives numerical inputs.
+2. A `PricingRequest` object is created.
+3. The request is passed to the `PricingEngine`.
+4. The engine identifies the requested model.
+5. The selected pricing model performs its calculation.
+6. The model returns a `PricingResult`.
+7. The application receives the result.
+
+The intended memory-management flow is:
+
+1. The application creates an `OffHeapMemoryManager`.
+2. The manager allocates a requested memory segment.
+3. A `MemoryBlock` is returned.
+4. The application performs supported read and write operations.
+5. Memory access is validated.
+6. The manager releases the memory by closing its arena.
+
+Direct data exchange between the pricing engine and memory module is not yet established.
+
+## 3.7 Package Structure
+
+The current Java source-code organization is:
+
+```text
+PanamaMatrix/
+|
++-- src/
+|   |
+|   +-- main/
+|   |   |
+|   |   +-- java/
+|   |       |
+|   |       +-- com/
+|   |           |
+|   |           +-- panamamatrix/
+|   |               |
+|   |               +-- core/
+|   |               |   |
+|   |               |   +-- DefaultPricingEngine.java
+|   |               |   +-- PricingEngine.java
+|   |               |   +-- PricingModel.java
+|   |               |   +-- PricingRequest.java
+|   |               |   +-- PricingResult.java
+|   |               |
+|   |               +-- memory/
+|   |                   |
+|   |                   +-- MemoryBlock.java
+|   |                   +-- OffHeapMemoryManager.java
+|   |
+|   +-- test/
+|       |
+|       +-- java/
+|           |
+|           +-- com/
+|               |
+|               +-- panamamatrix/
+|                   |
+|                   +-- core/
+|                   |   |
+|                   |   +-- DefaultPricingEngineTest.java
+|                   |
+|                   +-- memory/
+|                       |
+|                       +-- OffHeapMemoryManagerTest.java
+|
++-- pom.xml
++-- .gitignore
++-- README.md
+```
+
+This structure reflects the current repository implementation. Future modules should follow the same package organization principles.
+
+## 3.8 Technology and Design Decisions
+
+The following technologies and design approaches are currently used:
+
+| Technology / Concept | Purpose |
+|---|---|
+| Java 24 | Primary development language and runtime. |
+| Java FFM API | Off-heap memory operations. |
+| Maven | Build and dependency management. |
+| JUnit 5 | Automated unit testing. |
+| Git | Version control. |
+| GitHub | Repository hosting and collaboration. |
+| Object-Oriented Design | Modular application architecture. |
+| Interface-Based Design | Standardized component contracts. |
+
+### Design Principles
+
+The architecture follows these principles:
+
+1. **Separation of Concerns:** Each component has a clearly defined responsibility.
+2. **Encapsulation:** Internal implementation details are protected behind class interfaces.
+3. **Abstraction:** Interfaces define common operations independently of implementation.
+4. **Reusability:** Components should support future extensions.
+5. **Resource Ownership:** Off-heap memory lifecycle is managed centrally.
+6. **Testability:** Components are designed to support independent testing.
+
+## 3.9 Architecture Extension Plan
+
+The architecture can be extended through the following planned additions:
+
+- Concrete quantitative pricing models.
+- Pricing-model validation utilities.
+- Integration between pricing calculations and off-heap memory.
+- Benchmarking utilities.
+- Performance-report generation.
+- Application entry point and demonstration workflow.
+
+These additions should be integrated incrementally and documented when implementation is complete.
+
+## 3.10 Architecture Summary
+
+PanamaMatrix uses a modular Java architecture that separates pricing execution from off-heap memory management.
+
+The core engine provides reusable pricing abstractions, while the memory module provides controlled native-memory allocation and access.
+
+This separation creates a foundation for future quantitative pricing implementations and systematic performance evaluation.
