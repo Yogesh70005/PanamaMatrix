@@ -89,4 +89,98 @@ class OffHeapMemoryManagerTest {
             manager.close();
         });
     }
+
+    @Test
+    void shouldReleaseIndividualMemoryBlock() {
+        OffHeapMemoryManager manager = new OffHeapMemoryManager();
+        MemoryBlock block = manager.allocate(32);
+
+        assertEquals(1, manager.getActiveBlockCount());
+
+        manager.release(block);
+
+        assertFalse(block.isAlive());
+        assertEquals(0, manager.getActiveBlockCount());
+
+        manager.close();
+    }
+
+    @Test
+    void shouldAllowDirectMemoryBlockClose() {
+        OffHeapMemoryManager manager = new OffHeapMemoryManager();
+        MemoryBlock block = manager.allocate(16);
+
+        block.close();
+
+        assertFalse(block.isAlive());
+        assertEquals(0, manager.getActiveBlockCount());
+        assertDoesNotThrow(block::close);
+
+        manager.close();
+    }
+
+    @Test
+    void shouldRejectAccessAfterIndividualRelease() {
+        OffHeapMemoryManager manager = new OffHeapMemoryManager();
+        MemoryBlock block = manager.allocate(16);
+
+        manager.release(block);
+
+        assertThrows(
+                IllegalStateException.class,
+                () -> block.getByte(0)
+        );
+
+        assertThrows(
+                IllegalStateException.class,
+                () -> block.putInt(0, 100)
+        );
+
+        manager.close();
+    }
+
+    @Test
+    void shouldRejectReleasingUnmanagedBlock() {
+        OffHeapMemoryManager firstManager = new OffHeapMemoryManager();
+        OffHeapMemoryManager secondManager = new OffHeapMemoryManager();
+
+        MemoryBlock block = firstManager.allocate(16);
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> secondManager.release(block)
+        );
+
+        assertEquals(1, firstManager.getActiveBlockCount());
+
+        firstManager.close();
+        secondManager.close();
+    }
+
+    @Test
+    void shouldRejectNullMemoryBlockRelease() {
+        OffHeapMemoryManager manager = new OffHeapMemoryManager();
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> manager.release(null)
+        );
+
+        manager.close();
+    }
+
+    @Test
+    void shouldRejectReleaseAfterManagerClose() {
+        OffHeapMemoryManager manager = new OffHeapMemoryManager();
+        MemoryBlock block = manager.allocate(16);
+
+        manager.close();
+
+        assertFalse(block.isAlive());
+
+        assertThrows(
+                IllegalStateException.class,
+                () -> manager.release(block)
+        );
+    }
 }

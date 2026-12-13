@@ -1,35 +1,30 @@
 
 package com.panamamatrix.memory;
 
+import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.ValueLayout;
 import java.util.Objects;
 
 /**
- * Represents a safely accessible block of off-heap memory.
+ * Represents an independently manageable off-heap memory block.
  */
-public final class MemoryBlock {
+public final class MemoryBlock implements AutoCloseable {
 
+    private final Arena arena;
     private final MemorySegment segment;
 
-    MemoryBlock(MemorySegment segment) {
-        this.segment = Objects.requireNonNull(
-                segment, "Memory segment cannot be null"
-        );
+    MemoryBlock(Arena arena, MemorySegment segment) {
+        this.arena = Objects.requireNonNull(arena, "Arena cannot be null");
+        this.segment = Objects.requireNonNull(segment, "Memory segment cannot be null");
     }
 
-    /**
-     * Returns the allocated memory size in bytes.
-     */
     public long size() {
         return segment.byteSize();
     }
 
-    /**
-     * Checks whether the underlying memory is still alive.
-     */
     public boolean isAlive() {
-        return segment.scope().isAlive();
+        return arena.scope().isAlive();
     }
 
     public byte getByte(long offset) {
@@ -63,10 +58,21 @@ public final class MemoryBlock {
     }
 
     private void checkBounds(long offset, long bytes) {
+        if (!isAlive()) {
+            throw new IllegalStateException("Memory block has already been released");
+        }
+
         if (offset < 0 || offset > segment.byteSize() - bytes) {
             throw new IndexOutOfBoundsException(
                     "Invalid memory access: offset=" + offset
             );
+        }
+    }
+
+    @Override
+    public synchronized void close() {
+        if (isAlive()) {
+            arena.close();
         }
     }
 }
