@@ -193,4 +193,48 @@ class OffHeapMemoryManagerTest {
                 () -> manager.release(block)
         );
     }
+
+    @Test
+    void shouldTrackMultipleIndependentMemoryBlocks() {
+        try (OffHeapMemoryManager manager = new OffHeapMemoryManager()) {
+            MemoryBlock first = manager.allocate(16);
+            MemoryBlock second = manager.allocate(32);
+
+            assertEquals(2, manager.getActiveBlockCount());
+            assertTrue(first.isAlive());
+            assertTrue(second.isAlive());
+
+            manager.release(first);
+
+            assertFalse(first.isAlive());
+            assertTrue(second.isAlive());
+            assertEquals(1, manager.getActiveBlockCount());
+        }
+    }
+
+    @Test
+    void shouldRemoveDirectlyClosedBlockFromActiveCount() {
+        try (OffHeapMemoryManager manager = new OffHeapMemoryManager()) {
+            MemoryBlock block = manager.allocate(16);
+
+            block.close();
+            block.close();
+
+            assertFalse(block.isAlive());
+            assertEquals(0, manager.getActiveBlockCount());
+        }
+    }
+
+    @Test
+    void shouldCleanUpRemainingBlocksWhenManagerCloses() {
+        OffHeapMemoryManager manager = new OffHeapMemoryManager();
+        MemoryBlock first = manager.allocate(16);
+        MemoryBlock second = manager.allocate(32);
+
+        manager.close();
+
+        assertFalse(first.isAlive());
+        assertFalse(second.isAlive());
+        assertFalse(manager.isOpen());
+    }
 }

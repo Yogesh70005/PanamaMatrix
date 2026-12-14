@@ -27,32 +27,32 @@ public final class MemoryBlock implements AutoCloseable {
         return arena.scope().isAlive();
     }
 
-    public byte getByte(long offset) {
+    public synchronized byte getByte(long offset) {
         checkBounds(offset, Byte.BYTES);
         return segment.get(ValueLayout.JAVA_BYTE, offset);
     }
 
-    public void putByte(long offset, byte value) {
+    public synchronized void putByte(long offset, byte value) {
         checkBounds(offset, Byte.BYTES);
         segment.set(ValueLayout.JAVA_BYTE, offset, value);
     }
 
-    public int getInt(long offset) {
+    public synchronized int getInt(long offset) {
         checkBounds(offset, Integer.BYTES);
         return segment.get(ValueLayout.JAVA_INT, offset);
     }
 
-    public void putInt(long offset, int value) {
+    public synchronized void putInt(long offset, int value) {
         checkBounds(offset, Integer.BYTES);
         segment.set(ValueLayout.JAVA_INT, offset, value);
     }
 
-    public double getDouble(long offset) {
+    public synchronized double getDouble(long offset) {
         checkBounds(offset, Double.BYTES);
         return segment.get(ValueLayout.JAVA_DOUBLE, offset);
     }
 
-    public void putDouble(long offset, double value) {
+    public synchronized void putDouble(long offset, double value) {
         checkBounds(offset, Double.BYTES);
         segment.set(ValueLayout.JAVA_DOUBLE, offset, value);
     }

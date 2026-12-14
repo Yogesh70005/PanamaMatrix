@@ -29,9 +29,12 @@ Closing the manager releases all remaining blocks. Both block and manager close
 operations are idempotent.
 
 The manager synchronizes allocation, release, count, and close operations.
-Shared arenas permit block access from other threads, but concurrent reads,
-writes, and closing are not serialized by `MemoryBlock`; callers must coordinate
-access when sharing a block.
+All `MemoryBlock` read, write, and close operations are synchronized, so a read
+or write cannot overlap with closing the same block. The same block remains
+safe to share across threads while it is alive. `OffHeapMemoryManager`
+operations are also synchronized. Callers should still assign a clear owner for
+each allocation and avoid application-level concurrent logic outside the
+memory API.
 
 ## Example
 
