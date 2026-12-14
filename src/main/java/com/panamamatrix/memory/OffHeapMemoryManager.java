@@ -47,16 +47,25 @@ public final class OffHeapMemoryManager implements AutoCloseable {
             );
         }
 
-        if (!memoryBlocks.remove(block)) {
+        if (!memoryBlocks.contains(block)) {
             throw new IllegalArgumentException(
                     "Memory block is not managed by this manager"
             );
         }
 
+        if (!block.isAlive()) {
+            memoryBlocks.remove(block);
+            throw new IllegalArgumentException(
+                    "Memory block is already closed"
+            );
+        }
+
         block.close();
+        memoryBlocks.remove(block);
     }
 
     public synchronized int getActiveBlockCount() {
+        ensureOpen();
         memoryBlocks.removeIf(block -> !block.isAlive());
         return memoryBlocks.size();
     }
@@ -67,7 +76,7 @@ public final class OffHeapMemoryManager implements AutoCloseable {
 
     @Override
     public synchronized void close() {
-        if (closed) {
+        if (closed && memoryBlocks.isEmpty()) {
             return;
         }
 
@@ -75,9 +84,12 @@ public final class OffHeapMemoryManager implements AutoCloseable {
 
         RuntimeException failure = null;
 
-        for (MemoryBlock block : memoryBlocks) {
+        var iterator = memoryBlocks.iterator();
+        while (iterator.hasNext()) {
+            MemoryBlock block = iterator.next();
             try {
                 block.close();
+                iterator.remove();
             } catch (RuntimeException exception) {
                 if (failure == null) {
                     failure = new IllegalStateException(
@@ -87,8 +99,6 @@ public final class OffHeapMemoryManager implements AutoCloseable {
                 failure.addSuppressed(exception);
             }
         }
-
-        memoryBlocks.clear();
 
         if (failure != null) {
             throw failure;

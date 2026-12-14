@@ -69,6 +69,8 @@ class OffHeapMemoryManagerTest {
 
         assertThrows(IllegalStateException.class,
                 () -> block.getInt(0));
+        assertThrows(IllegalStateException.class,
+                manager::getActiveBlockCount);
     }
 
     @Test
@@ -101,6 +103,10 @@ class OffHeapMemoryManagerTest {
 
         assertFalse(block.isAlive());
         assertEquals(0, manager.getActiveBlockCount());
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> manager.release(block)
+        );
 
         manager.close();
     }
@@ -113,6 +119,10 @@ class OffHeapMemoryManagerTest {
         block.close();
 
         assertFalse(block.isAlive());
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> manager.release(block)
+        );
         assertEquals(0, manager.getActiveBlockCount());
         assertDoesNotThrow(block::close);
 
