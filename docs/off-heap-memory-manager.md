@@ -58,10 +58,14 @@ released even if the calling code exits exceptionally.
 Use JDK 24 and run from the project root:
 
 ```powershell
-mvn clean compile
-mvn test
+mvn clean test
 mvn clean verify
 ```
 
 The project uses JUnit 5 and the finalized FFM API; Java preview flags are not
-required.
+required. Maven passes `--add-modules jdk.incubator.vector` to the compiler and
+starts Surefire with `--add-modules jdk.incubator.vector`,
+`--enable-native-access=ALL-UNNAMED`, and `-XX:+UseZGC`.
+
+JDK 24 makes ZGC generational by default and no longer accepts
+`-XX:+ZGenerational`. The profiling scripts account for this difference.
