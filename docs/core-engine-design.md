@@ -55,12 +55,34 @@ The Core Engine should not directly contain model-specific mathematical formulas
 - Testable interfaces.
 - Safe resource management.
 
-## 7. Pending Decisions
+## 7. Off-Heap Memory Integration Contract
+
+The `com.panamamatrix.memory` package is independent of the Core Engine pricing
+types. A Core Engine component can consume it directly through
+`OffHeapMemoryManager` and `MemoryBlock` without changing the public
+`PricingEngine`, `PricingRequest`, `PricingResult`, or `PricingModel`
+interfaces.
+
+The owner of an allocation is responsible for releasing it. Prefer a
+try-with-resources `OffHeapMemoryManager` scope for a complete operation and
+call `MemoryBlock.close()` or `OffHeapMemoryManager.release(block)` when an
+individual block is no longer needed. Do not close a block that is still being
+used by another component.
+
+Core Engine code should translate memory lifecycle exceptions into the
+engine's existing exception-handling strategy. The memory module throws
+`IllegalArgumentException` for invalid arguments and managed-block violations,
+`IllegalStateException` for released or closed resources, and
+`IndexOutOfBoundsException` for invalid byte offsets.
+
+The memory module is currently available for integration but is not used by
+`DefaultPricingEngine` for pricing calculations.
+
+## 8. Pending Decisions
 
 - Final request parameter structure.
 - Pricing model selection.
-- Memory module integration contract.
-- Error handling strategy.
+- Application-level error handling strategy.
 - Mentor approval of architecture.
 
-**Status:** Initial design proposal – Pending review.
+**Status:** Initial design proposal with documented memory integration contract.

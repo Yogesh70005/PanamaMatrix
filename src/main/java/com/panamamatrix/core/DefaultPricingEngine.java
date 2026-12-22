@@ -1,4 +1,3 @@
-
 package com.panamamatrix.core;
 
 import java.util.HashMap;
@@ -6,13 +5,14 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Handles pricing requests and sends them to the correct pricing model.
+ * Default implementation of the PanamaMatrix pricing engine.
  */
 public class DefaultPricingEngine implements PricingEngine {
 
     private final Map<String, PricingModel> pricingModels;
 
     public DefaultPricingEngine(List<PricingModel> models) {
+
         if (models == null) {
             throw new IllegalArgumentException(
                     "Pricing models cannot be null."
@@ -22,25 +22,21 @@ public class DefaultPricingEngine implements PricingEngine {
         this.pricingModels = new HashMap<>();
 
         for (PricingModel model : models) {
-            if (model == null) {
+
+            if (model == null || model.getModelName() == null
+                    || model.getModelName().trim().isEmpty()) {
                 throw new IllegalArgumentException(
-                        "A pricing model cannot be null."
+                        "Pricing model and its name cannot be null or empty."
                 );
             }
 
-            String name = model.getModelName();
-
-            if (name == null || name.trim().isEmpty()) {
+            if (pricingModels.containsKey(model.getModelName())) {
                 throw new IllegalArgumentException(
-                        "Pricing model name cannot be empty."
+                        "Duplicate pricing model: " + model.getModelName()
                 );
             }
 
-            if (pricingModels.putIfAbsent(name, model) != null) {
-                throw new IllegalArgumentException(
-                        "Duplicate pricing model: " + name
-                );
-            }
+            pricingModels.put(model.getModelName(), model);
         }
     }
 
@@ -58,11 +54,18 @@ public class DefaultPricingEngine implements PricingEngine {
 
         if (model == null) {
             throw new IllegalArgumentException(
-                    "Pricing model not found: "
-                            + request.getModelName()
+                    "Unknown pricing model: " + request.getModelName()
             );
         }
 
-        return model.calculate(request);
+        PricingResult result = model.calculate(request);
+
+        if (result == null) {
+            throw new IllegalStateException(
+                    "Pricing model returned a null result."
+            );
+        }
+
+        return result;
     }
 }

@@ -1,8 +1,7 @@
-
 package com.panamamatrix.core;
 
 /**
- * Represents the result returned by the PanamaMatrix pricing engine.
+ * Represents the result returned by a pricing model.
  */
 public class PricingResult {
 
